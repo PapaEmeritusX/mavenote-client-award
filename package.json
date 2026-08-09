@@ -1,0 +1,51 @@
+{
+  "name": "mavenote-client",
+  "private": true,
+  "engines": {
+    "node": "22.x"
+  },
+  "type": "module",
+  "scripts": {
+    "predev": "node scripts/ensure-port.mjs 4100 ::",
+    "dev": "nuxt dev",
+    "build": "nuxt build",
+    "generate": "nuxt generate",
+    "preview": "nuxt preview",
+    "postinstall": "nuxt prepare",
+    "typecheck": "nuxt typecheck",
+    "test": "vitest",
+    "test:run": "vitest run"
+  },
+  "dependencies": {
+    "@lucide/vue": "^1.26.0",
+    "@nuxtjs/i18n": "^10.5.0",
+    "@pinia/nuxt": "^1.0.1",
+    "@telegram-apps/sdk-vue": "^2.0.31",
+    "@vueuse/core": "^13.9.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "libphonenumber-js": "^1.12.36",
+    "lucide-vue-next": "^0.441.0",
+    "nuxt": "^4.5.0",
+    "pinia": "^4.0.2",
+    "reka-ui": "^2.10.1",
+    "shadcn-nuxt": "^2.8.0",
+    "tailwind-merge": "^3.6.0",
+    "v-calendar": "^3.1.2",
+    "vaul-vue": "^0.4.1",
+    "vue": "^3.5.13",
+    "vue-router": "^5.2.0",
+    "vue-yandex-maps": "^3.0.4"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.3",
+    "@types/telegram-web-app": "^7.10.1",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^26.1.0",
+    "tailwindcss": "^4.3.3",
+    "typescript": "^5.8.3",
+    "vitest": "^3.2.4",
+    "vue-tsc": "^2.2.10"
+  }
+}

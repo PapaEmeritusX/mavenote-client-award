@@ -1,0 +1,132 @@
+<!--
+  The splash, before Vue exists.
+
+  Nuxt inlines this file into the initial HTML and removes it once the root
+  suspense resolves — which is the moment AppSplash.vue takes over the same
+  animation mid-cycle, using the timestamp stamped at the bottom of this file.
+
+  Nothing here can import anything, so the mark's path, the curve, the easing
+  and the three colours are copies. tests/lib/splash.test.ts fails if any of
+  them drift from app/lib/splash.ts or app/assets/css/main.css.
+
+  This is also the one file in the app allowed to write literal hex. It exists
+  to paint before anything else does; main.css happens to arrive as a
+  render-blocking <link> today, but a splash that goes black the day that
+  changes is not a splash. The test keeps the values in step with --color-bg,
+  --color-fg and --color-fg-subtle regardless.
+-->
+<div id="mv-boot" aria-hidden="true">
+  <canvas id="mv-boot-canvas"></canvas>
+  <p id="mv-boot-footer"><span>2026</span><span>·</span><span>mavenote.com</span></p>
+</div>
+<style>
+  #mv-boot {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    overflow: hidden;
+    background: #000000;
+  }
+  #mv-boot-canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+  #mv-boot-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 1.25rem);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    font-family: -apple-system, system-ui, "Helvetica Neue", Arial, sans-serif;
+    font-size: 0.75rem;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    color: #6e6e6e;
+    pointer-events: none;
+    user-select: none;
+  }
+  #mv-boot-footer span:nth-child(2) { opacity: 0.6 }
+</style>
+<script>
+  /* Read once by AppSplash.vue, to start its copy of the loop in phase. */
+  window.__mvSplashT0 = performance.now()
+
+  ;(function () {
+    var PATH = 'M0 0H64L149 85L101.5 132.5L0 31Z M264 0H328V31L163 196V227L236 154V249L164 321L92 249V172Z M0 63L69 132V363L0 294Z M328 63L259 132V363L328 294Z'
+    var BOX_W = 328, BOX_H = 363, STROKE = 12, REST = 96, LOOP = 2000, MAX_DPR = 3
+    var STOPS = [[0, 0.02, 0], [5, 1, 1], [40, 1.2, 1], [70, 10, 1], [90, 60, 1], [100, 80, 0]]
+
+    /* Derived, not the literal in the markup above, so it cannot go stale —
+       and so it cannot disagree with AppSplash's copy across a new year. */
+    var footer = document.getElementById('mv-boot-footer')
+    if (footer) footer.firstChild.textContent = new Date().getFullYear()
+
+    var el = document.getElementById('mv-boot-canvas')
+    var ctx = el && el.getContext && el.getContext('2d')
+    if (!ctx || typeof Path2D === 'undefined') return
+
+    var path = new Path2D(PATH)
+    var w = 0, h = 0, dpr = 1
+
+    function measure () {
+      dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR)
+      /* clientWidth can still be 0 while the document is being parsed. */
+      w = el.clientWidth || window.innerWidth; h = el.clientHeight || window.innerHeight
+      el.width = Math.round(w * dpr); el.height = Math.round(h * dpr)
+    }
+
+    function frameAt (ms) {
+      var pct = ((ms % LOOP) + LOOP) % LOOP / LOOP * 100
+      for (var i = 1; i < STOPS.length; i++) {
+        var a = STOPS[i - 1], b = STOPS[i]
+        if (pct > b[0]) continue
+        var span = b[0] - a[0]
+        var q = span === 0 ? 0 : (pct - a[0]) / span
+        var u = q * q * (3 - 2 * q)
+        return [a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u]
+      }
+      return [STOPS[STOPS.length - 1][1], STOPS[STOPS.length - 1][2]]
+    }
+
+    function draw (f) {
+      ctx.setTransform(1, 0, 0, 1, 0, 0)
+      ctx.clearRect(0, 0, w * dpr, h * dpr)
+      if (f[1] <= 0) return
+      var unit = REST / BOX_W * f[0]
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      ctx.translate(w / 2, h / 2)
+      ctx.scale(unit, unit)
+      ctx.translate(-BOX_W / 2, -BOX_H / 2)
+      ctx.lineWidth = STROKE
+      ctx.lineJoin = 'miter'
+      ctx.miterLimit = 4
+      ctx.strokeStyle = '#fafafa'
+      ctx.globalAlpha = Math.min(1, Math.max(0, f[1]))
+      ctx.stroke(path)
+    }
+
+    measure()
+    window.addEventListener('resize', measure)
+
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      draw(frameAt(0.05 * LOOP))
+      return
+    }
+    /* Primed synchronously: the first rAF can be a long way off if the main
+       thread is already busy parsing the bundle, and until then the canvas
+       would show nothing at all. */
+    var t0 = window.__mvSplashT0
+    draw(frameAt(0))
+    ;(function tick (now) {
+      draw(frameAt(now - t0))
+      requestAnimationFrame(tick)
+    })(t0)
+  })()
+</script>

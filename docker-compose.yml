@@ -1,0 +1,19 @@
+services:
+  client:
+    build:
+      context: .
+      args:
+        APP_VERSION: ${APP_VERSION:-dev}
+        DEBUG_LOGS: ${DEBUG_LOGS:-false}
+    # Host 3001 — the merchant app holds 3000.
+    ports:
+      - "3001:3000"
+    environment:
+      NUXT_PUBLIC_API_BASE: ${NUXT_PUBLIC_API_BASE}
+      NUXT_PUBLIC_CLIENT_BOT: ${NUXT_PUBLIC_CLIENT_BOT}
+      # Yandex Maps JS API key, for the shop map. Deliberately NOT guarded in
+      # deploy.yml the way the two above are: unset, the map degrades to the
+      # address and a link out, which is a worse screen but a working one — and
+      # blocking a deploy of everything else over it would be the wrong trade.
+      NUXT_PUBLIC_YANDEX_MAPS_APIKEY: ${NUXT_PUBLIC_YANDEX_MAPS_APIKEY}
+    restart: unless-stopped

@@ -1,0 +1,305 @@
+@import "tailwindcss";
+
+@source "../../components";
+@source "../../composables";
+@source "../../layouts";
+@source "../../pages";
+
+/* ── Palette ───────────────────────────────────────────────────────────
+   Single pitch-black monochrome theme. --danger is the only chromatic
+   value. Adding a light theme later means adding one :root.light block —
+   components reference these tokens, never literal colors.            */
+@theme {
+  --color-bg:             #000000;
+  --color-surface:        #0a0a0a;
+  --color-surface-raised: #161616;
+  --color-border:         #262626;
+  --color-border-strong:  #363636;
+  --color-fg:             #fafafa;
+  --color-fg-muted:       #a8a8a8;
+  --color-fg-subtle:      #6e6e6e;
+  --color-action:         #fafafa;
+  --color-action-fg:      #000000;
+  --color-danger:         #ed4956;
+
+  --radius: 0.75rem;
+}
+
+/* ── shadcn-vue variable contract, expressed in our tokens ─────────── */
+:root {
+  color-scheme: dark;
+
+  --background:             var(--color-bg);
+  --foreground:             var(--color-fg);
+  --card:                   var(--color-surface);
+  --card-foreground:        var(--color-fg);
+  --popover:                var(--color-surface);
+  --popover-foreground:     var(--color-fg);
+  --primary:                var(--color-action);
+  --primary-foreground:     var(--color-action-fg);
+  --secondary:              var(--color-surface-raised);
+  --secondary-foreground:   var(--color-fg);
+  --muted:                  var(--color-surface-raised);
+  --muted-foreground:       var(--color-fg-muted);
+  --accent:                 var(--color-surface-raised);
+  --accent-foreground:      var(--color-fg);
+  --destructive:            var(--color-danger);
+  --destructive-foreground: #ffffff;
+  --border:                 var(--color-border);
+  --input:                  var(--color-border);
+  --ring:                   var(--color-border-strong);
+}
+
+@theme inline {
+  --color-background:             var(--background);
+  --color-foreground:             var(--foreground);
+  --color-card:                   var(--card);
+  --color-card-foreground:        var(--card-foreground);
+  --color-popover:                var(--popover);
+  --color-popover-foreground:     var(--popover-foreground);
+  --color-primary:                var(--primary);
+  --color-primary-foreground:     var(--primary-foreground);
+  --color-secondary:              var(--secondary);
+  --color-secondary-foreground:   var(--secondary-foreground);
+  --color-muted:                  var(--muted);
+  --color-muted-foreground:       var(--muted-foreground);
+  /* shadcn's `accent` is its hover/ghost surface, NOT our brand action color.
+     The palette token above is deliberately named --color-action so this pair
+     is free to map onto shadcn's meaning; without it `hover:bg-accent` compiles
+     to near-white and `text-accent-foreground` is never generated at all.
+     Do NOT add --color-border here — `--border` already reads from it, and the
+     reverse mapping creates a cycle that kills every `border-border` utility. */
+  --color-accent:                 var(--accent);
+  --color-accent-foreground:      var(--accent-foreground);
+  --color-destructive:            var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-input:                  var(--input);
+  --color-ring:                   var(--ring);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+}
+
+/* ── Telegram WebView hardening ────────────────────────────────────────
+   Carried over from kapitel. Without these the Mini App zooms, rubber-
+   bands, and shows iOS callout menus on long-press.                   */
+@layer base {
+  html {
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
+    overscroll-behavior: none;
+    background-color: var(--color-bg);
+  }
+
+  body {
+    overscroll-behavior: none;
+    -webkit-overflow-scrolling: touch;
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+  }
+
+  button, a, input, select, textarea, [role="button"] {
+    touch-action: manipulation;
+  }
+
+  * {
+    -webkit-touch-callout: none;
+  }
+
+  /* Safe-area fallbacks. The Telegram plugin overwrites these with real
+     values once the SDK reports them. */
+  :root {
+    --tg-safe-area-inset-top: 0px;
+    --tg-safe-area-inset-bottom: 0px;
+    --tg-content-safe-area-inset-top: 0px;
+    --tg-content-safe-area-inset-bottom: 0px;
+
+    /* The two insets ADD; they are not alternatives, and the larger does not
+       contain the smaller. contentSafeAreaInset is measured from the edge of
+       the device safe area rather than from the viewport, so Telegram's
+       floating fullscreen controls sit at safeAreaInset.top + its own band.
+       Confirmed in both official clients: Telegram-iOS WebAppController.swift
+       emits the band height alone (and a literal 0 for bottom), and Android's
+       BotFullscreenButtons lays the buttons out at insets.top + 8dp.
+
+       Using content alone — which is what this app did — leaves content under
+       the notch on every fullscreen phone. Using max() hides the smaller of
+       two real offsets.
+
+       Outside fullscreen both values are 0, so this is a no-op on desktop and
+       on pre-Bot-API-8.0 clients.
+
+       The content inset is capped at 38px rather than taken whole. Telegram
+       reports a 46px band, but its own buttons occupy only insets.top+8dp to
+       insets.top+38dp (Android BotFullscreenButtons.java:127), so the last
+       8px of the reported band is empty and the page does not owe it. This is
+       as far as the offset can be cut: below 38px, content sits under the
+       live buttons — the overlap this rule exists to prevent. min() rather
+       than a subtraction, so a client reporting no content inset still gets
+       its full notch clearance instead of losing 8px of it. */
+    /* The band Telegram's own floating controls sit in, measured from the
+       bottom of the device safe area — the second term of the offset below,
+       named so that a surface can reach back up into it deliberately.
+
+       Two different things want two different tops. Text wants
+       --tg-top-offset, clear of the buttons entirely. A *background* usually
+       wants to run underneath them, up to the device safe area but no further,
+       so the controls float over the page's own surface instead of over a flat
+       black band cut across it — and so the phone's status indicators keep pure
+       black behind them. The shop page's header block is the first of these;
+       kapitel does the same thing with its header card. */
+    --tg-chrome-top: min(var(--tg-content-safe-area-inset-top, 0px), 38px);
+
+    --tg-top-offset: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-chrome-top));
+    --tg-bottom-offset: calc(
+      var(--tg-safe-area-inset-bottom, 0px) + var(--tg-content-safe-area-inset-bottom, 0px)
+    );
+  }
+}
+
+/* Owned by the stylesheet, deliberately, and NOT by an inline :style binding
+   on the layout.
+
+   GlassNumericKeypad's revealAndPad() writes this element's inline
+   paddingBottom and later restores whatever string it captured. If the layout
+   also wrote paddingBottom inline, both would be competing for one CSSOM slot
+   on one element, and whichever wrote last would win. Keeping it here means
+   the keypad captures an empty string and restores an empty string, falling
+   back to this rule — one owner for the declared value, one for the temporary
+   override. See docs/keyboard.md. */
+.main-content {
+  padding-top: var(--tg-top-offset, 0px);
+  padding-bottom: var(--tg-bottom-offset, 0px);
+}
+
+/* ── View transitions ──────────────────────────────────────────────────
+   Used by exactly one navigation: the shop drawer's book button, which morphs
+   the salon's block into the top of the shop page. See ShopDetailsDrawer.
+
+   The browser's own defaults are a 250ms crossfade for the page and a slightly
+   springy travel for the matched block; both are tuned down to one duration so
+   the block arriving and the rest fading finish together — a block that lands
+   before the fade completes is what made the earlier version read as two
+   separate movements.
+
+   `prefers-reduced-motion` is honoured in JS as well (the transition is never
+   started), so this block is belt and braces for a preference that changes
+   mid-flight. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
+}
+
+::view-transition-group(shop-header) {
+  animation-duration: 260ms;
+  animation-timing-function: ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+  }
+}
+
+/* A surface that runs up underneath Telegram's floating controls.
+
+   `.main-content` pads every page down by --tg-top-offset, which clears the
+   notch AND Telegram's own buttons. Right for text; wrong for a background. A
+   block that starts there leaves a flat black band cut across the screen above
+   it, with Telegram's controls stranded in the middle of that band and the
+   block's top edge slicing through underneath them.
+
+   Reaching back up by --tg-chrome-top starts the surface at the device safe
+   area instead. The controls then float over the page's own surface, its
+   rounded corners show behind them, and only the strip the phone draws its
+   clock and indicators into stays pure black — which is the point: those need
+   black to stay legible. kapitel does the same thing with its header card.
+
+   The same height goes back on as padding, so content still clears the buttons
+   even though the background no longer does. The extra 1.5rem cancels the
+   page's own `pt-6`; this is only ever the first element on its page.
+
+   A no-op outside fullscreen, where --tg-chrome-top is 0. */
+.page-top-surface {
+  margin-top: calc(-1.5rem - var(--tg-chrome-top, 0px));
+  padding-top: calc(1.25rem + var(--tg-chrome-top, 0px));
+}
+
+/* ── No scrollbars, anywhere ───────────────────────────────────────────
+   This is a phone app inside Telegram: every scroll is a finger, the track
+   is never dragged, and a bar down the edge is chrome the design does not
+   want. Applied to every element rather than a named list because scroll
+   containers are created ad hoc all over the app — the appointments list,
+   the reschedule sheet, the service selector — and one that forgot to opt
+   in would be the only place a bar appeared.
+
+   Three properties for three engines, none of which is redundant:
+   `scrollbar-width` is the standard one (Firefox, and Chromium 121+),
+   `-ms-overflow-style` covers legacy Edge, and the ::-webkit-scrollbar
+   pseudo-element is what actually works in Telegram's iOS and Android
+   WebViews, which are the platforms that matter here.
+
+   Deliberate trade-off: on Telegram Desktop this also removes the visual
+   cue that a region scrolls. Accepted — mouse wheels and trackpads still
+   scroll it, and the alternative is a bar the design was built without. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
+/* Full-screen centred pages: splash, code entry, onboarding, placeholders.
+
+   Does two things, and needs both:
+
+   - The negative margins cancel .main-content's safe-area padding so the
+     section spans the true viewport. Without them a centred page centres
+     inside the padded box and lands (top - bottom) / 2 low — measured 97px on
+     /join, which is what made the code field sit visibly low.
+   - Its own inset is symmetric, max() of the two offsets, because
+     justify-center splits any imbalance evenly between top and bottom. No
+     asymmetric safety padding can centre exactly, however it is applied; the
+     symmetric one costs a little space at the bottom and is exact.
+
+   Measured with iPhone offsets, against the alternatives it replaces:
+
+     min-h-dvh  97px low   · 131px phantom scroll · no jump · 413px keypad range
+     flex-1     31.5px low · no phantom scroll    · 141px jump · NO keypad range
+     this       centred    · no phantom scroll    · no jump   · 282px keypad range
+
+   That last column is not cosmetic: scrollFocusedInputIntoSafeArea only ever
+   calls scrollBy and never pads, so a page with no scroll range cannot lift a
+   focused field above the keyboard at all. See docs/keyboard.md. */
+.screen-center {
+  min-height: 100dvh;
+  margin-top: calc(-1 * var(--tg-top-offset, 0px));
+  margin-bottom: calc(-1 * var(--tg-bottom-offset, 0px));
+  padding-left: 2rem;
+  padding-right: 2rem;
+  padding-top: calc(2rem + max(var(--tg-top-offset, 0px), var(--tg-bottom-offset, 0px)));
+  padding-bottom: calc(2rem + max(var(--tg-top-offset, 0px), var(--tg-bottom-offset, 0px)));
+}
+
+/* ── v-calendar ────────────────────────────────────────────────────────
+   v-calendar ships a light palette. Rather than passing is-dark at every
+   call site, map its variables onto ours once.                         */
+:root {
+  --vc-color: var(--color-fg);
+  --vc-bg: var(--color-surface);
+  --vc-border: var(--color-border);
+  --vc-hover-bg: var(--color-surface-raised);
+  --vc-focus-ring: 0 0 0 2px var(--color-border-strong);
+}
+
+.vc-container {
+  background-color: var(--color-surface);
+  color: var(--color-fg);
+  border-color: var(--color-border);
+}
