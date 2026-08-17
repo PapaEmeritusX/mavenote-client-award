@@ -56,6 +56,18 @@ const needsPhone = computed(() => client.me !== null && !client.phoneVerified)
  * at to tell them it is being fetched again — the pull indicator already says so.
  */
 async function load(silent = false) {
+  // An unverified phone has nothing to list — the endpoint is documented to
+  // return an empty page for them, and returns a 500 in practice — and the
+  // template answers that case with `needsPhone` rather than with cards. This
+  // guard used to live on the splash, which probed this endpoint to decide
+  // where to send people; now that every client without a deep link lands
+  // here, it has to live where the request is actually made. Without it a new
+  // client's first screen is the verify-phone prompt with a red error above it.
+  if (needsPhone.value) {
+    loading.value = false
+    return
+  }
+
   if (!silent) loading.value = true
   error.value = null
   const result = await list(scope.value)

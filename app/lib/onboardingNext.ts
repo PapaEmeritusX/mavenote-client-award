@@ -18,9 +18,11 @@ import type { ClientMe } from '~/types/api/client'
  * paths only — never `//evil.com`, never a scheme.
  *
  * Without a redirect (a completed client revisiting to fix a name) it falls
- * back to the shop card, or the code entry screen when there is no shop. That
- * destination is still re-resolved so onboarding cannot become a way past a
- * gate the shop card itself might one day carry.
+ * back to the shop card, or the bookings list when there is no shop — the same
+ * home screen a cold start resolves to, so the two paths cannot disagree about
+ * where "no particular destination" means. That destination is still
+ * re-resolved so onboarding cannot become a way past a gate the shop card
+ * itself might one day carry.
  *
  * `shopExternalId` comes from the login response's HMAC-verified startParam,
  * never from initDataUnsafe.
@@ -32,6 +34,6 @@ export function resolveAfterOnboarding(
 ): string {
   if (redirect && /^\/(?!\/)/.test(redirect)) return redirect
 
-  const destination = shopExternalId ? `/shop/${shopExternalId}` : '/join'
+  const destination = shopExternalId ? `/shop/${shopExternalId}` : '/appointments'
   return resolveClientStage(me, destination) ?? destination
 }

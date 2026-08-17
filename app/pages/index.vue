@@ -2,8 +2,6 @@
 import { useAuthStore } from '~/stores/auth'
 import { useClientStore } from '~/stores/client'
 import { useClientMeApi } from '~/composables/client/useClientMeApi'
-import { useAppointmentsApi } from '~/composables/client/useAppointmentsApi'
-import { createLogger } from '~/lib/logger'
 import { useAppLocale } from '~/composables/useAppLocale'
 import { resolveClientStage } from '~/lib/clientStage'
 import { resolveLocale } from '~/lib/localePreference'
@@ -12,8 +10,6 @@ const auth = useAuthStore()
 const client = useClientStore()
 const route = useRoute()
 const { getMe } = useClientMeApi()
-const { list } = useAppointmentsApi()
-const log = createLogger('Splash')
 const { applyLocale } = useAppLocale()
 
 /**
@@ -52,7 +48,7 @@ function sanitizeRedirect(raw: unknown): string | null {
 /**
  * Single entry point. Authenticate, load the client, then hand off:
  *   startParam present  → that shop's booking flow
- *   startParam absent   → /join, to type a salon's public code
+ *   startParam absent   → /appointments, the app's home screen
  * Onboarding and phone gates take precedence over both.
  */
 /** Named so the retry button can re-run the whole resolution, not just re-auth. */
@@ -78,15 +74,16 @@ async function resolve() {
   )
 
   const shopId = auth.shopExternalId
-  // A deep link names a shop, so open it. Otherwise send a returning client to
-  // their bookings and a new one to the code screen — landing someone with an
-  // appointment tomorrow on "type a salon code" makes them hunt for the thing
-  // they opened the app to see.
-  const computedDestination = shopId
-    ? `/shop/${shopId}`
-    : (await hasExistingAppointments())
-      ? '/appointments'
-      : '/join'
+  // A deep link names a shop, so open it. Everyone else lands on their
+  // bookings: it is the app's home screen, and it carries a "new booking"
+  // button through to /join, so a client with nothing booked is one tap from
+  // the code entry screen rather than stranded on it.
+  //
+  // This used to probe /appointments first and send clients with none to /join.
+  // The probe is gone — the list's own empty state says the same thing without
+  // spending a request on the cold-start path, and guessing wrong sent a
+  // returning client to "type a salon code" whenever that probe failed.
+  const computedDestination = shopId ? `/shop/${shopId}` : '/appointments'
   // A validated ?redirect= (see sanitizeRedirect) is where the user actually
   // meant to go — prefer it over our own guess. It still goes through the
   // same stage gate below (computed on whichever destination wins), so a
@@ -95,35 +92,6 @@ async function resolve() {
 
   const gate = resolveClientStage(client.me, destination)
   await navigateTo(gate ?? destination, { replace: true })
-}
-
-/**
- * Does this client have anything booked? Asks for a single row — only the
- * existence matters, and this sits on the cold-start path.
- *
- * An unverified phone returns an empty page rather than an error, so this
- * answers false and the client lands on /join. That is the right outcome: the
- * list would have been empty for them anyway.
- *
- * A failure also answers false. /join is reachable from /appointments and not
- * the other way round today, so it is the safer of the two to guess wrong.
- */
-async function hasExistingAppointments(): Promise<boolean> {
-  // An unverified phone can have nothing to show — the list is documented to
-  // come back empty for them — so the request is pointless, and skipping it
-  // takes a call off the cold-start path for every new client. It also avoids
-  // whatever the endpoint does for an unverified caller, which is a 500 in
-  // practice rather than the empty page the contract promises.
-  if (!client.phoneVerified) return false
-
-  const result = await list('upcoming', 0, 1)
-  if (!result.success) {
-    // Never fatal: /join is the safe landing, and it links on to the bookings
-    // list, so guessing wrong here costs one tap.
-    log.warn('appointments probe failed', result.error.httpStatus, result.error.code)
-    return false
-  }
-  return result.data.totalElements > 0
 }
 
 onMounted(resolve)

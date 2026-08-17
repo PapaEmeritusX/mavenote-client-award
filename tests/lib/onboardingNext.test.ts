@@ -19,10 +19,12 @@ describe('resolveAfterOnboarding', () => {
     expect(resolveAfterOnboarding(onboarded(), 'abc-123')).toBe('/shop/abc-123')
   })
 
-  it('falls back to the code entry screen without a shop', () => {
+  it('falls back to the bookings list without a shop', () => {
     // A client who opened the bot directly rather than through a shop deep
-    // link has nowhere to return to, so they are asked for a code.
-    expect(resolveAfterOnboarding(onboarded(), null)).toBe('/join')
+    // link has no shop to return to, so they land on the app's home screen —
+    // the same place a cold start sends them. /join is one tap away from there
+    // via the header's "new booking" button.
+    expect(resolveAfterOnboarding(onboarded(), null)).toBe('/appointments')
   })
 
   it('does not skip a gate that still applies to the destination', () => {
